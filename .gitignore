@@ -1,5 +1,6 @@
 # Deine echten Noten und Sicherungen gehören nie ins Repository
 data/
+.env
 node_modules/
 screenshots/
 *.log

@@ -1,6 +1,6 @@
 {
     "name":  "notentracker",
-    "version":  "1.0.0",
+    "version":  "1.0.1",
     "private":  true,
     "type":  "module",
     "description":  "Privater Notentracker für Klassenarbeiten, Kurztests und mündliche Noten",

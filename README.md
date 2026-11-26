@@ -58,6 +58,50 @@ die Noten sehen und ändern.
 
 Unter Windows richtet `scripts/autostart.ps1` den automatischen Start ein (siehe Kopf der Datei).
 
+## Auf einem Linux-Server mit Docker
+
+Voraussetzungen: Docker mit `docker compose`, `git`, `curl`. Ist das Image nicht öffentlich, vorher
+`docker login ghcr.io` als root mit einem Token, das nur `read:packages` darf.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hugoelegban/Notentracker/main/deploy/install.sh | sudo bash
+```
+
+Das Skript legt `/opt/stacks/notentracker` an, startet die App auf `127.0.0.1:4000` und richtet den
+Timer `notentracker-update.timer` ein. Die Noten liegen in `/opt/stacks/notentracker/data`. Danach mit
+`tailscale serve` freigeben (siehe oben).
+
+| Aufgabe | Befehl auf dem Server |
+|---|---|
+| Sofort aktualisieren | `sudo notentracker-update` |
+| Erneut einspielen, auch nach Fehler | `sudo notentracker-update --force` |
+| Protokoll | `tail -n 30 /var/log/notentracker-update.log` |
+| Status | `cd /opt/stacks/notentracker && sudo docker compose ps` |
+| Logs der App | `cd /opt/stacks/notentracker && sudo docker compose logs --tail=50` |
+| Updates aus/an | `sudo systemctl disable --now notentracker-update.timer` / `… enable --now …` |
+
+Vor jedem Update sichert das Skript den Datenordner nach `/var/lib/notentracker-update/` (die letzten
+fünf). Antwortet eine neue Version nicht, läuft wieder die vorherige, und die fehlerhafte wird
+übersprungen. Nicht direkt im Ordner auf dem Server programmieren: lokale Änderungen blockieren Updates.
+Änderungen am Update-Skript selbst übernimmt erst ein erneuter Aufruf von `install.sh`.
+
+## Neue Version veröffentlichen
+
+1. Ändern und prüfen (`npm test`, `npm run test:ui`, `bash tests/update-script.sh`).
+2. `version` in `package.json` anpassen.
+3. Hochladen:
+
+```bash
+git add -A
+git commit -m "Version X.Y.Z: kurze Beschreibung"
+git tag -a vX.Y.Z -m "Version X.Y.Z"
+git push origin main
+git push origin vX.Y.Z
+```
+
+Der Workflow **Image bauen** testet, baut das Image, startet es zur Probe und lädt es nach
+`ghcr.io/hugoelegban/notentracker`. Der Server holt es innerhalb von etwa 5 Minuten.
+
 ## Fächer importieren
 
 Unter **Daten** eine CSV-, TXT- oder JSON-Datei auswählen. Beispiel: [`beispiele/faecher.csv`](beispiele/faecher.csv)

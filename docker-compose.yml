@@ -1,0 +1,9 @@
+services:
+  notentracker:
+    image: ghcr.io/hugoelegban/notentracker:${APP_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      # Nur lokal. Von außen kommt man über Tailscale (serve, nicht funnel).
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./data:/data
