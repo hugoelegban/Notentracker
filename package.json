@@ -1,0 +1,19 @@
+{
+    "name":  "notentracker",
+    "version":  "1.0.0",
+    "private":  true,
+    "type":  "module",
+    "description":  "Privater Notentracker für Klassenarbeiten, Kurztests und mündliche Noten",
+    "engines":  {
+                    "node":  "\u003e=24"
+                },
+    "scripts":  {
+                    "start":  "node server/server.js",
+                    "test":  "node --test \"tests/*.test.js\"",
+                    "test:ui":  "node tests/ui-check.js",
+                    "icons":  "node scripts/make-icons.js"
+                },
+    "devDependencies":  {
+                            "playwright":  "^1.65.1"
+                        }
+}

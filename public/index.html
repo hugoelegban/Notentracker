@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Notentracker</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Noten">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#/"><img src="/icons/icon.svg" alt="" width="34" height="34">Notentracker</a>
+      <button type="button" class="btn primary add" data-add data-icon="plus" data-size="20">Note eintragen</button>
+      <nav aria-label="Hauptnavigation">
+        <a href="#/" data-nav="" data-icon="home">Übersicht</a>
+        <a href="#/faecher" data-nav="faecher" data-icon="book">Fächer</a>
+        <a href="#/noten" data-nav="noten" data-icon="list">Alle Noten</a>
+        <a href="#/bewertung" data-nav="bewertung" data-icon="scale">Bewertung</a>
+        <a href="#/daten" data-nav="daten" data-icon="data">Daten &amp; Import</a>
+      </nav>
+    </aside>
+    <div class="content">
+      <header class="topbar">
+        <h1 id="title">Notentracker</h1>
+        <div id="period" class="period" hidden></div>
+      </header>
+      <main id="main"><p class="loading">Lädt …</p></main>
+    </div>
+  </div>
+  <nav class="tabbar" aria-label="Hauptnavigation">
+    <a href="#/" data-nav="" data-icon="home">Start</a>
+    <a href="#/faecher" data-nav="faecher" data-icon="book">Fächer</a>
+    <button type="button" class="fab" data-add data-icon="plus" data-size="28" aria-label="Note eintragen"></button>
+    <a href="#/bewertung" data-nav="bewertung" data-icon="scale">Bewertung</a>
+    <a href="#/daten" data-nav="daten" data-icon="data">Daten</a>
+  </nav>
+  <div id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+Name;Farbe;Kürzel;Art;Gewicht
+# Zeilen mit # werden ignoriert. Nur der Name ist Pflicht.
+Mathematik;blau;M;Hauptfach;1
+Deutsch;rot;D;Hauptfach;1
+Englisch;gelb;E;Hauptfach;1
+Französisch;lila;F;Hauptfach;1
+Biologie;grün;Bio;Nebenfach;1
+Chemie;mint;Ch;Nebenfach;1
+Physik;türkis;Ph;Nebenfach;1
+Geschichte;braun;G;Nebenfach;1
+Geographie;oliv;Geo;Nebenfach;1
+Gemeinschaftskunde;grau;Gk;Nebenfach;1
+Religion;pink;Rel;Nebenfach;1
+Musik;magenta;Mu;Nebenfach;1
+Bildende Kunst;#c98500;BK;Nebenfach;1
+Sport;orange;Sp;Nebenfach;1
