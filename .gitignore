@@ -1,6 +1,7 @@
 # Deine echten Noten und Sicherungen gehören nie ins Repository
 data/
 .env
+tailscale-state/
 node_modules/
 screenshots/
 *.log

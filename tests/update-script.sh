@@ -11,12 +11,9 @@ cat > "$work/bin/docker" << 'STUB'
 #!/usr/bin/env bash
 echo "docker $*" >> "$NT_CALLS"
 [ "$1" = pull ] && [ -f "$NT_CALLS.nopull" ] && exit 1
+# Die Gesundheitsabfrage im Container klappt nur, wenn die Version nicht als kaputt markiert ist.
+if [ "$2" = exec ]; then ! grep -q 'kaputt' "$NT_DIR/inhalt"; exit; fi
 exit 0
-STUB
-# "curl" antwortet nur, wenn die eingetragene Version nicht als kaputt markiert ist.
-cat > "$work/bin/curl" << 'STUB'
-#!/usr/bin/env bash
-! grep -q 'kaputt' "$NT_DIR/inhalt"
 STUB
 printf '#!/usr/bin/env bash\nexit 0\n' > "$work/bin/flock"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$work/bin/sleep"
@@ -48,7 +45,9 @@ expect "Version steht in .env" "$(grep APP_VERSION "$work/app/.env")" APP_VERSIO
 : > "$work/calls"; run
 expect "Nichts Neues: kein Docker-Aufruf" "$(wc -l < "$work/calls" | tr -d ' ')" 0
 
+echo "TS_AUTHKEY=bleibt" >> "$work/app/.env"
 release v1.0.2 gut; release v1.0.10 gut; run
+expect "Andere Zeilen in .env bleiben" "$(grep TS_AUTHKEY "$work/app/.env")" TS_AUTHKEY=bleibt
 expect "Neueste Version nach Zahlen sortiert" "$(version)" v1.0.10
 expect "Noten vorher gesichert" "$(tar -tzf "$work/state/daten-vor-v1.0.10.tar.gz" | grep -c noten.db)" 1
 

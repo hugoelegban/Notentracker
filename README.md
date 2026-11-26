@@ -43,7 +43,7 @@ Die App läuft dann auf <http://127.0.0.1:4000>.
 | `DATA_DIR` | `./data` | Ordner für Datenbank und Sicherungen |
 | `ALLOWED_HOSTS` | – | weitere erlaubte Hostnamen, durch Komma getrennt |
 
-## Im Tailnet freigeben
+## Ohne Docker im Tailnet freigeben
 
 ```bash
 tailscale serve --bg --https=4000 http://127.0.0.1:4000
@@ -60,16 +60,22 @@ Unter Windows richtet `scripts/autostart.ps1` den automatischen Start ein (siehe
 
 ## Auf einem Linux-Server mit Docker
 
-Voraussetzungen: Docker mit `docker compose`, `git`, `curl`. Ist das Image nicht öffentlich, vorher
-`docker login ghcr.io` als root mit einem Token, das nur `read:packages` darf.
+Der Notentracker bekommt einen eigenen Docker-Stapel mit eigenem Tailscale-Gerät. Er ist dann unter
+`https://noten-tracking.<tailnet>.ts.net` erreichbar; auf dem Server selbst wird kein Port geöffnet.
+
+Voraussetzungen: Docker mit `docker compose`, `git`, `curl`, im Tailnet eingeschaltetes HTTPS und ein
+frischer [Auth-Key](https://login.tailscale.com/admin/settings/keys) (nicht „ephemeral“). Ist das Image
+nicht öffentlich, vorher `docker login ghcr.io` als root mit einem Token, das nur `read:packages` darf.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hugoelegban/Notentracker/main/deploy/install.sh | sudo bash
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/hugoelegban/Notentracker/main/deploy/install.sh -o "$f" && sudo bash "$f"
 ```
 
-Das Skript legt `/opt/stacks/notentracker` an, startet die App auf `127.0.0.1:4000` und richtet den
-Timer `notentracker-update.timer` ein. Die Noten liegen in `/opt/stacks/notentracker/data`. Danach mit
-`tailscale serve` freigeben (siehe oben).
+Das Skript fragt einmal nach dem Auth-Key, legt `/opt/stacks/notentracker` an, startet beide Container
+und richtet den Timer `notentracker-update.timer` ein. Der Key wird nach der Anmeldung wieder gelöscht.
+Die Noten liegen in `/opt/stacks/notentracker/data`, die Tailscale-Anmeldung in `tailscale-state`.
+Danach im Tailscale-Admin für `noten-tracking` den Ablauf des Schlüssels abschalten
+(**Disable key expiry**).
 
 | Aufgabe | Befehl auf dem Server |
 |---|---|
@@ -77,7 +83,8 @@ Timer `notentracker-update.timer` ein. Die Noten liegen in `/opt/stacks/notentra
 | Erneut einspielen, auch nach Fehler | `sudo notentracker-update --force` |
 | Protokoll | `tail -n 30 /var/log/notentracker-update.log` |
 | Status | `cd /opt/stacks/notentracker && sudo docker compose ps` |
-| Logs der App | `cd /opt/stacks/notentracker && sudo docker compose logs --tail=50` |
+| Logs der App | `cd /opt/stacks/notentracker && sudo docker compose logs --tail=50 notentracker` |
+| Logs Tailscale | `cd /opt/stacks/notentracker && sudo docker compose logs --tail=50 tailscale` |
 | Updates aus/an | `sudo systemctl disable --now notentracker-update.timer` / `… enable --now …` |
 
 Vor jedem Update sichert das Skript den Datenordner nach `/var/lib/notentracker-update/` (die letzten
@@ -87,7 +94,8 @@ fünf). Antwortet eine neue Version nicht, läuft wieder die vorherige, und die 
 
 ## Neue Version veröffentlichen
 
-1. Ändern und prüfen (`npm test`, `npm run test:ui`, `bash tests/update-script.sh`).
+1. Ändern und prüfen (`npm test`, `npm run test:ui`, `bash tests/update-script.sh`,
+   `bash tests/install-script.sh`).
 2. `version` in `package.json` anpassen.
 3. Hochladen:
 

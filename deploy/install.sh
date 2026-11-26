@@ -1,26 +1,25 @@
 #!/usr/bin/env bash
-# Richtet den Notentracker auf einem Linux-Server ein (Docker, automatische Updates).
-# Mehrfach ausführbar. Als root starten.
+# Richtet den Notentracker auf einem Linux-Server ein: eigener Docker-Stapel mit eigenem
+# Tailscale-Gerät "noten-tracking" und automatischen Updates. Mehrfach ausführbar. Als root starten.
 set -euo pipefail
 
-# Alles in einer Funktion: So läuft bei "curl | bash" nichts, wenn der Download abbricht.
+# Alles in einer Funktion: So läuft nichts Halbes, wenn der Download abbricht.
 main() {
   local repo=https://github.com/hugoelegban/Notentracker.git
   local dir=/opt/stacks/notentracker
+  local state=/var/lib/notentracker-update
+  local marker=$state/tailscale-ok
 
   fail() { echo "FEHLER: $*" >&2; exit 1; }
 
   echo "== Notentracker einrichten auf: $(hostname)"
   [ "$(id -u)" = 0 ] || fail "Bitte mit sudo ausführen."
-  for cmd in git docker curl flock systemctl ss tar; do
+  for cmd in git docker flock systemctl tar; do
     command -v "$cmd" > /dev/null || fail "Programm '$cmd' fehlt."
   done
   docker compose version > /dev/null 2>&1 || fail "'docker compose' fehlt."
 
   if [ ! -d "$dir/.git" ]; then
-    if ss -ltn | awk '{print $4}' | grep -qE '[:.]4000$'; then
-      fail "Port 4000 ist auf diesem Server schon belegt."
-    fi
     [ -e "$dir" ] && [ -n "$(ls -A "$dir")" ] && fail "$dir existiert schon und ist kein Git-Ordner."
     git clone --quiet "$repo" "$dir"
   fi
@@ -33,9 +32,24 @@ main() {
   git checkout --quiet --detach "$latest"
 
   # Die App läuft im Container als Benutzer 1000.
-  mkdir -p data
+  mkdir -p data tailscale-state "$state"
   chown -R 1000:1000 data
-  chmod 700 data
+  chmod 700 data tailscale-state
+
+  # Beim ersten Mal braucht das neue Tailnet-Gerät einen Auth-Key.
+  if [ ! -f "$marker" ]; then
+    echo
+    echo "Tailscale-Auth-Key nötig. Erstellen unter:"
+    echo "  https://login.tailscale.com/admin/settings/keys  ->  Generate auth key"
+    echo "  (Ephemeral AUS lassen)"
+    local key=""
+    # Direkt vom Terminal lesen, unsichtbar: Der Key landet nicht im Befehlsverlauf.
+    read -rsp "Key einfügen und Enter: " key < /dev/tty || fail "Kein Terminal zum Eingeben des Keys."
+    echo
+    key=$(printf '%s' "$key" | tr -d '[:space:]')
+    [[ $key =~ ^tskey-[A-Za-z0-9_-]+$ ]] || fail "Das sieht nicht wie ein Auth-Key aus (beginnt mit tskey-)."
+    write_env TS_AUTHKEY "$key"
+  fi
 
   install -m 755 deploy/notentracker-update /usr/local/bin/notentracker-update
 
@@ -64,18 +78,53 @@ UNIT
 
   systemctl daemon-reload
   echo "== Starte Version $latest"
-  /usr/local/bin/notentracker-update --force || echo "Der erste Start hat nicht geklappt, siehe Meldung oben."
+  local started=ja
+  /usr/local/bin/notentracker-update --force < /dev/null || started=nein
   systemctl enable --now notentracker-update.timer > /dev/null
 
-  echo
-  if curl -fsS --max-time 5 http://127.0.0.1:4000/api/health > /dev/null 2>&1; then
-    echo "== FERTIG: Der Notentracker läuft auf $(hostname), Port 4000 (nur lokal)."
-    echo "   Im Tailnet freigeben:  sudo tailscale serve --bg --https=4000 http://127.0.0.1:4000"
-  else
-    echo "== NOCH NICHT FERTIG. Der Timer versucht es alle 5 Minuten erneut."
-    echo "   Protokoll: tail -n 20 /var/log/notentracker-update.log"
-    exit 1
+  echo "== Warte auf die Anmeldung im Tailnet ..."
+  if ! wait_for_tailscale; then
+    docker compose logs --tail=15 tailscale || true
+    if [ ! -f "$marker" ]; then write_env TS_AUTHKEY ""; fi
+    fail "Tailscale ist nicht verbunden. Neuen Auth-Key erstellen und den Befehl noch einmal ausführen."
   fi
+  touch "$marker"
+
+  # Der Key wird nicht mehr gebraucht: entfernen und prüfen, dass es auch ohne läuft.
+  if grep -q '^TS_AUTHKEY=.' .env 2> /dev/null; then
+    write_env TS_AUTHKEY ""
+    docker compose up -d --remove-orphans < /dev/null
+    wait_for_tailscale || fail "Nach dem Neustart ist Tailscale nicht verbunden: docker compose logs tailscale"
+  fi
+
+  [ "$started" = ja ] || fail "Die App antwortet nicht. Protokoll: tail -n 20 /var/log/notentracker-update.log"
+
+  local name
+  name=$(docker compose exec -T tailscale tailscale status --json < /dev/null \
+    | grep -m1 '"DNSName"' | cut -d'"' -f4 || true)
+  echo
+  echo "== FERTIG: https://${name%.}"
+  echo "   Der erste Aufruf kann etwa eine Minute dauern (Zertifikat wird erstellt)."
+  echo "   Empfohlen: im Tailscale-Admin beim Gerät 'noten-tracking' -> 'Disable key expiry'."
+}
+
+# Setzt eine Zeile in .env (leerer Wert entfernt sie); die Datei darf nur root lesen.
+write_env() {
+  (
+    umask 077
+    touch .env
+    { grep -v "^$1=" .env || true; if [ -n "$2" ]; then echo "$1=$2"; fi; } > .env.neu
+    mv .env.neu .env
+  )
+}
+
+wait_for_tailscale() {
+  for _ in $(seq 1 40); do
+    docker compose exec -T tailscale tailscale status --json < /dev/null 2> /dev/null \
+      | grep -q '"BackendState": *"Running"' && return 0
+    sleep 3
+  done
+  return 1
 }
 
 main "$@"

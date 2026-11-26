@@ -9,7 +9,6 @@ DIR=${NT_DIR:-/opt/stacks/notentracker}
 STATE=${NT_STATE:-/var/lib/notentracker-update}
 LOG=${NT_LOG:-/var/log/notentracker-update.log}
 IMAGE=ghcr.io/hugoelegban/notentracker
-HEALTH=http://127.0.0.1:4000/api/health
 TRIES=${NT_TRIES:-30}
 force=${1:-}
 
@@ -21,14 +20,18 @@ flock -n 9 || exit 0 # läuft schon
 log() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 
 set_version() {
-  touch .env
-  { grep -v '^APP_VERSION=' .env || true; echo "APP_VERSION=$1"; } > .env.neu
-  mv .env.neu .env
+  (
+    umask 077
+    touch .env
+    { grep -v '^APP_VERSION=' .env || true; echo "APP_VERSION=$1"; } > .env.neu
+    mv .env.neu .env
+  )
 }
 
+# Im Container nachfragen: Auf dem Server selbst ist kein Port offen.
 healthy() {
   for _ in $(seq 1 "$TRIES"); do
-    curl -fsS --max-time 3 "$HEALTH" > /dev/null 2>&1 && return 0
+    docker compose exec -T notentracker wget -qO /dev/null http://127.0.0.1:4000/api/health < /dev/null > /dev/null 2>&1 && return 0
     sleep 2
   done
   return 1
@@ -61,7 +64,7 @@ fi
 
 # Vor dem Wechsel die Noten sichern: erst anhalten, damit die Datenbank vollständig ist.
 if [ -n "$current" ] && [ -d data ]; then
-  docker compose stop
+  docker compose stop notentracker
   tar -czf "$STATE/daten-vor-$latest.tar.gz" data
   ls -1t "$STATE"/daten-vor-*.tar.gz | tail -n +6 | xargs -r rm --
 fi

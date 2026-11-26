@@ -1,9 +1,29 @@
 services:
+  # Eigenes Gerät im Tailnet: https://noten-tracking.<tailnet>.ts.net
+  tailscale:
+    image: tailscale/tailscale:latest
+    hostname: noten-tracking
+    restart: unless-stopped
+    environment:
+      - TS_HOSTNAME=noten-tracking
+      # Nur beim ersten Start nötig, danach merkt sich Tailscale die Anmeldung.
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_AUTH_ONCE=true
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SOCKET=/var/run/tailscale/tailscaled.sock
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ./tailscale-state:/var/lib/tailscale
+      - ./deploy/tailscale:/config:ro
+
   notentracker:
     image: ghcr.io/hugoelegban/notentracker:${APP_VERSION:-latest}
     restart: unless-stopped
-    ports:
-      # Nur lokal. Von außen kommt man über Tailscale (serve, nicht funnel).
-      - "127.0.0.1:4000:4000"
+    # Teilt sich das Netz mit dem Tailscale-Container; kein Port auf dem Server.
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    environment:
+      - HOST=127.0.0.1
     volumes:
       - ./data:/data

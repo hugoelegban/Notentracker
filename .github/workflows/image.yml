@@ -20,7 +20,12 @@ jobs:
           node-version: 24
 
       - name: Tests
-        run: npm test
+        run: |
+          npm test
+          bash tests/update-script.sh
+          bash tests/install-script.sh
+          docker compose config --quiet
+          node -e "JSON.parse(require('fs').readFileSync('deploy/tailscale/serve.json'))"
 
       - name: Image zum Prüfen bauen
         uses: docker/build-push-action@v6
@@ -37,6 +42,18 @@ jobs:
           curl -fsS http://127.0.0.1:4000/ | grep -q Notentracker
           # Schreiben muss klappen (Rechte auf /data)
           curl -fsS -X POST -H 'X-Notentracker: 1' -d '{"year":2026}' http://127.0.0.1:4000/api/years
+
+      # Wie auf dem Server: App im Netz des Tailscale-Containers (hier ohne Anmeldung).
+      - name: Compose-Stapel prüfen
+        run: |
+          docker rm -f test
+          docker tag notentracker:test ghcr.io/hugoelegban/notentracker:ci
+          mkdir -p data && sudo chown 1000:1000 data
+          export APP_VERSION=ci
+          trap 'docker compose logs --tail=30; docker compose down' EXIT
+          docker compose up -d
+          sleep 8
+          docker compose exec -T notentracker wget -qO- http://127.0.0.1:4000/api/health
 
       - uses: docker/login-action@v3
         with:

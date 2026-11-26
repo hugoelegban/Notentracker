@@ -1,6 +1,8 @@
 .git
 .env
 data
+tailscale-state
+deploy
 node_modules
 screenshots
 tests
